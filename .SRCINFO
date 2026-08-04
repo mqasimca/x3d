@@ -1,0 +1,13 @@
+pkgbase = x3dctl
+	pkgdesc = Command-line controller for AMD dual-CCD X3D scheduler preferences
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/mqasimca/x3d
+	arch = x86_64
+	license = MIT
+	license = Apache-2.0
+	makedepends = cargo
+	source = x3dctl-0.1.0.tar.gz::https://github.com/mqasimca/x3d/archive/refs/tags/v0.1.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = x3dctl

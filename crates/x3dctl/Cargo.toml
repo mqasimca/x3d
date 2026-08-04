@@ -1,0 +1,19 @@
+[package]
+name = "x3dctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+x3d-core = { path = "../x3d-core" }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

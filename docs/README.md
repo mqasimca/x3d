@@ -41,6 +41,6 @@ boot-time default—it never writes a configuration file.
 
 ## Arch package
 
-`PKGBUILD` builds the `v0.1.0` GitHub release tarball with locked dependencies,
-runs the test suite, and packages `x3dctl` in `/usr/bin`. Before publishing it,
-replace the placeholder source checksum with the SHA-256 of the tagged release.
+`PKGBUILD` builds an exact, checksum-verified GitHub source snapshot with locked
+dependencies, runs the test suite, and packages `x3dctl` in `/usr/bin`. When a
+release tag is published, update the source URL and checksum together.

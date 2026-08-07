@@ -7,7 +7,7 @@ pkgbase = x3dctl
 	license = MIT
 	license = Apache-2.0
 	makedepends = cargo
-	source = x3dctl-0.1.0.tar.gz::https://github.com/mqasimca/x3d/archive/refs/tags/v0.1.0.tar.gz
-	sha256sums = SKIP
+	source = x3dctl-0.1.0.tar.gz::https://github.com/mqasimca/x3d/archive/45b9086d659ff3980f960f5fb31e2c3a8865cab6.tar.gz
+	sha256sums = afb2d8221fc1b262e4f620abab22835a11cb569c2b5f51c2d96e9274c3c4ce4f
 
 pkgname = x3dctl

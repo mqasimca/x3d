@@ -60,3 +60,17 @@ fn watch_rejects_an_invalid_interval_before_touching_hardware() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("interval must be a positive number"));
 }
+
+#[test]
+fn watch_rejects_an_unrepresentable_interval_before_touching_hardware() {
+    let output = x3dctl()
+        .args(["watch", "--interval", "1e100"])
+        .output()
+        .expect("run x3dctl");
+
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("interval is too large to represent as a duration")
+    );
+}

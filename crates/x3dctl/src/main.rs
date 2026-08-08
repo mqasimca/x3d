@@ -49,8 +49,8 @@ enum Command {
     /// Print the mode when it changes. Stop with Ctrl-C.
     Watch {
         /// Polling interval in seconds.
-        #[arg(long, default_value_t = 2.0, value_parser = positive_interval)]
-        interval: f64,
+        #[arg(long, default_value = "2", value_parser = positive_interval)]
+        interval: Duration,
     },
     /// Explain what the scheduler preference does and does not do.
     Explain,
@@ -407,7 +407,7 @@ fn run_doctor(format: OutputFormat, controller: &SysfsController, paths: &System
     }
 }
 
-fn run_watch(format: OutputFormat, controller: &SysfsController, interval: f64) -> ExitCode {
+fn run_watch(format: OutputFormat, controller: &SysfsController, interval: Duration) -> ExitCode {
     let mut previous = match controller.status() {
         Ok(status) => status.mode,
         Err(error) => return print_error(format, &error),
@@ -415,7 +415,7 @@ fn run_watch(format: OutputFormat, controller: &SysfsController, interval: f64) 
     print_watch_event(format, "initial", previous);
 
     loop {
-        thread::sleep(Duration::from_secs_f64(interval));
+        thread::sleep(interval);
         let status = match controller.status() {
             Ok(status) => status,
             Err(error) => return print_error(format, &error),
@@ -645,9 +645,17 @@ fn error_detail(error: &Error) -> ErrorDetail {
 fn print_json(value: &impl Serialize) {
     let stdout = io::stdout();
     let mut output = stdout.lock();
-    serde_json::to_writer(&mut output, value).expect("serializable CLI response");
-    writeln!(output).expect("writable stdout");
-    output.flush().expect("writable stdout");
+    write_json(&mut output, value);
+}
+
+fn write_json(mut output: &mut impl Write, value: &impl Serialize) {
+    // A downstream command may intentionally close a pipeline early (for
+    // example, `x3dctl info --json | head`). Treat that as normal completion
+    // instead of panicking on EPIPE.
+    if serde_json::to_writer(&mut output, value).is_ok() {
+        let _ = writeln!(output);
+        let _ = output.flush();
+    }
 }
 
 fn numbered_children(directory: &Path, prefix: &str) -> Vec<(u32, std::path::PathBuf)> {
@@ -695,20 +703,40 @@ fn yes_no(value: bool) -> &'static str {
     if value { "yes" } else { "no" }
 }
 
-fn positive_interval(value: &str) -> Result<f64, String> {
-    match value.parse::<f64>() {
-        Ok(value) if value.is_finite() && value > 0.0 => Ok(value),
-        _ => Err("interval must be a positive number of seconds".to_owned()),
+fn positive_interval(value: &str) -> Result<Duration, String> {
+    let seconds = value
+        .parse::<f64>()
+        .map_err(|_| "interval must be a positive number of seconds".to_owned())?;
+    if !seconds.is_finite() || seconds <= 0.0 {
+        return Err("interval must be a positive number of seconds".to_owned());
     }
+
+    Duration::try_from_secs_f64(seconds)
+        .map_err(|_| "interval is too large to represent as a duration".to_owned())
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{
+        fs,
+        io::{self, Write},
+    };
 
     use tempfile::TempDir;
 
-    use super::{SysfsController, SystemPaths, collect_info};
+    use super::{SysfsController, SystemPaths, collect_info, write_json};
+
+    struct BrokenPipeWriter;
+
+    impl Write for BrokenPipeWriter {
+        fn write(&mut self, _buffer: &[u8]) -> io::Result<usize> {
+            Err(io::Error::from(io::ErrorKind::BrokenPipe))
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
 
     fn write_file(root: &std::path::Path, path: &str, contents: &str) {
         let path = root.join(path);
@@ -783,5 +811,10 @@ mod tests {
         assert_eq!(info.topology.len(), 2);
         assert_eq!(info.l3_caches.len(), 1);
         assert_eq!(info.amd_pstate.expect("AMD P-State info").policies.len(), 1);
+    }
+
+    #[test]
+    fn json_output_tolerates_a_closed_pipeline() {
+        write_json(&mut BrokenPipeWriter, &serde_json::json!({"ok": true}));
     }
 }
